@@ -8,6 +8,13 @@ const INICIO = 'https://congonhas.novavidatec.com.br/';
 const HOST = 'congonhas.novavidatec.com.br';
 const BUSCA = 'Digite o CPF ou CNPJ';
 
+// Diagnóstico do login (log público): só host+caminho (o ?p=… é token) e o começo do texto visível; o main ainda passa limparErro.
+export function resumoTela(url, texto) {
+  let lugar = '?';
+  try { const u = new URL(url); lugar = u.hostname + u.pathname; } catch { /* url inválida: fica '?' */ }
+  return `${lugar} | ${String(texto ?? '').replace(/\s+/g, ' ').trim().slice(0, 160)}`;
+}
+
 // Mesma regra de CPF do ler-socios.js (linha só com dígitos/pontos/traço e 11 dígitos), para testar fora da página.
 export function cartaoTemCpf(texto, fonte = LINHA_CPF_FONTE) {
   const re = new RegExp(fonte);
@@ -62,7 +69,12 @@ export async function criarNavegador(context) {
       await page.mouse.move(400, 300);
       await page.waitForTimeout(2500); // o reCAPTCHA v3 dá nota melhor a quem "fica" na página
       await page.click('#submitEntrar');
-      await page.waitForURL((u) => u.hostname === HOST, { timeout: 30000 });
+      try {
+        await page.waitForURL((u) => u.hostname === HOST, { timeout: 30000 });
+      } catch (e) {
+        const texto = await page.locator('body').innerText({ timeout: 3000 }).catch(() => '');
+        throw new Error(`não voltou ao Congonhas: ${resumoTela(page.url(), texto)}`);
+      }
       await page.getByPlaceholder(BUSCA).first().waitFor({ state: 'visible', timeout: 20000 });
     },
     // Navegador novo na mesma sessão (cookies do contexto): só vai para a tela de busca.

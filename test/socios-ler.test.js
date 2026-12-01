@@ -46,6 +46,11 @@ test('paraResultado: tira o indice e mantém o formato da spec', () => {
     { nome: 'ZZ', cpf: '12345678909', participacao: null, telefones_consultados: false, telefones: [] });
   assert.equal(TETO_TELEFONES, 5);
 });
+test('resumoTela: tira o ?p= (token), junta espaços e corta o texto', async () => {
+  const { resumoTela } = await import('../src/socios/novavida.js');
+  assert.equal(resumoTela('https://auth.exemplo.com/Auth/Login?p=SEGREDO', 'Usuário\n\n  inválido'), 'auth.exemplo.com/Auth/Login | Usuário inválido');
+  assert.equal(resumoTela('lixo', 'x'.repeat(200)).length, '? | '.length + 160);
+});
 test('cartaoTemCpf (usado na página): aceita CPF só dígitos e formatado, como lerCartaoSocio', async () => {
   const { cartaoTemCpf } = await import('../src/socios/novavida.js');
   assert.equal(cartaoTemCpf('ZZ\n12345678909\nParticipação'), true);

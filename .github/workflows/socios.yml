@@ -40,4 +40,7 @@ jobs:
           NOVAVIDA_EMPRESA: ${{ secrets.NOVAVIDA_EMPRESA }}
           INGEST_SOCIOS_URL: ${{ secrets.INGEST_SOCIOS_URL }}
           INGEST_SOCIOS_TOKEN: ${{ secrets.INGEST_SOCIOS_TOKEN }}
-        run: node src/socios/main.js
+        # Chrome com janela numa tela virtual: a Nova Vida reprova o login sem janela desde 01/12.
+        run: |
+          command -v xvfb-run >/dev/null || sudo apt-get install -y xvfb
+          xvfb-run -a node src/socios/main.js
