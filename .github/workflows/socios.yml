@@ -27,8 +27,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - name: Instalar o Chromium do Playwright
-        run: npx playwright install chromium
+      # Sem "playwright install": usa o Google Chrome instalado no computador (a rede da empresa bloqueia cdn.playwright.dev).
       - name: Consultar a fila
         env:
           NOVAVIDA_USUARIO: ${{ secrets.NOVAVIDA_USUARIO }}

@@ -114,7 +114,8 @@ async function main() {
     enviar: (corpo) => chamar({ ...ingest, corpo: { acao: 'resultado', ...corpo } }),
     async abrirSessao() {
       // Com janela (executor no computador da empresa): desde 01/12 a Nova Vida reprova o login sem janela e o de data center.
-      const browser = await chromium.launch({ headless: false });
+      // channel 'chrome' = o Google Chrome instalado no computador (perfil temporário próprio); a rede da empresa bloqueia o download do Chromium.
+      const browser = await chromium.launch({ headless: false, channel: 'chrome' });
       try {
         const context = await browser.newContext({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
         const nav = await criarNavegador(context);
