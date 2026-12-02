@@ -13,26 +13,22 @@ concurrency:
 
 jobs:
   socios:
-    runs-on: ubuntu-latest
+    # Executor no computador da empresa (Windows, rótulo novavida): desde 01/12 a Nova Vida só aceita login
+    # com o Chrome COM janela e fora de data center (GitHub com ou sem janela falha). O executor precisa
+    # rodar pelo run.cmd na sessão aberta do Windows (não como serviço), para o Chrome ter janela.
+    runs-on: [self-hosted, Windows, novavida]
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: cmd # o PowerShell do Windows pode bloquear scripts (ExecutionPolicy); o cmd não
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
       - run: npm ci
-      - name: Cache do Chromium do Playwright
-        id: cache-pw
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Instalar o Chromium do Playwright
-        if: steps.cache-pw.outputs.cache-hit != 'true'
-        run: |
-          timeout -k 10 120 npx playwright install --with-deps chromium \
-            || { echo "::warning::apt falhou ou demorou; instalando só o Chromium"; npx playwright install chromium; }
+        run: npx playwright install chromium
       - name: Consultar a fila
         env:
           NOVAVIDA_USUARIO: ${{ secrets.NOVAVIDA_USUARIO }}
@@ -40,7 +36,4 @@ jobs:
           NOVAVIDA_EMPRESA: ${{ secrets.NOVAVIDA_EMPRESA }}
           INGEST_SOCIOS_URL: ${{ secrets.INGEST_SOCIOS_URL }}
           INGEST_SOCIOS_TOKEN: ${{ secrets.INGEST_SOCIOS_TOKEN }}
-        # Chrome com janela numa tela virtual: a Nova Vida reprova o login sem janela desde 01/12.
-        run: |
-          command -v xvfb-run >/dev/null || sudo apt-get install -y xvfb
-          xvfb-run -a node src/socios/main.js
+        run: node src/socios/main.js

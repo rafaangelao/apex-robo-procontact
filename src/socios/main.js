@@ -113,7 +113,7 @@ async function main() {
     pegar: async (max) => ((await chamar({ ...ingest, corpo: { acao: 'pegar', max } })).pedidos || []),
     enviar: (corpo) => chamar({ ...ingest, corpo: { acao: 'resultado', ...corpo } }),
     async abrirSessao() {
-      // Com janela (no Actions, dentro do xvfb-run): desde 01/12 a Nova Vida reprova o login sem janela (teste local: sem janela falha, com janela entra).
+      // Com janela (executor no computador da empresa): desde 01/12 a Nova Vida reprova o login sem janela e o de data center.
       const browser = await chromium.launch({ headless: false });
       try {
         const context = await browser.newContext({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
