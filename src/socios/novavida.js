@@ -72,8 +72,11 @@ export async function criarNavegador(context) {
       try {
         await page.waitForURL((u) => u.hostname === HOST, { timeout: 30000 });
       } catch (e) {
+        // o motivo da recusa aparece numa notificação (noty) no fim da página, fora dos 160 caracteres do resumo
+        const aviso = (await page.locator('.noty_body').allInnerTexts().catch(() => [])).join(' / ').replace(/\s+/g, ' ').trim().slice(0, 200);
+        const v2 = await page.locator('#recaptchaV2Container:not(.d-none)').count().catch(() => 0);
         const texto = await page.locator('body').innerText({ timeout: 3000 }).catch(() => '');
-        throw new Error(`não voltou ao Congonhas: ${resumoTela(page.url(), texto)}`);
+        throw new Error(`não voltou ao Congonhas: desafio "Não sou um robô": ${v2 ? 'SIM' : 'não'} | aviso: ${aviso || '(nenhum)'} | ${resumoTela(page.url(), texto)}`);
       }
       await page.getByPlaceholder(BUSCA).first().waitFor({ state: 'visible', timeout: 20000 });
     },
