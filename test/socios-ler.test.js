@@ -51,6 +51,15 @@ test('resumoTela: tira o ?p= (token), junta espaços e corta o texto', async () 
   assert.equal(resumoTela('https://auth.exemplo.com/Auth/Login?p=SEGREDO', 'Usuário\n\n  inválido'), 'auth.exemplo.com/Auth/Login | Usuário inválido');
   assert.equal(resumoTela('lixo', 'x'.repeat(200)).length, '? | '.length + 160);
 });
+test('resumoRespostaLogin: motivo da recusa sem o redirect; sem resposta e não-JSON', async () => {
+  const { resumoRespostaLogin } = await import('../src/socios/novavida.js');
+  const r = (s) => ({ status: () => s });
+  assert.equal(resumoRespostaLogin(null, null), 'sem resposta em 30 s');
+  assert.equal(resumoRespostaLogin(r(502), null), 'HTTP 502 (não é JSON)');
+  assert.equal(resumoRespostaLogin(r(200), { Sucesso: false, RequiresCaptchaChallenge: true, Mensagem: 'Verificação\n necessária', Redirect: 'https://x/?p=SEGREDO' }),
+    'HTTP 200 sucesso=false captcha=true mensagem=Verificação necessária');
+  assert.equal(resumoRespostaLogin(r(200), { sucesso: false }), 'HTTP 200 sucesso=false captcha=false mensagem=(vazia)');
+});
 test('cartaoTemCpf (usado na página): aceita CPF só dígitos e formatado, como lerCartaoSocio', async () => {
   const { cartaoTemCpf } = await import('../src/socios/novavida.js');
   assert.equal(cartaoTemCpf('ZZ\n12345678909\nParticipação'), true);

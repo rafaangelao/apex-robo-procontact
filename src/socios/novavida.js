@@ -9,6 +9,14 @@ const HOST = 'congonhas.novavidatec.com.br';
 const BUSCA = 'Digite o CPF ou CNPJ';
 
 // Diagnóstico do login (log público): só host+caminho (o ?p=… é token) e o começo do texto visível; o main ainda passa limparErro.
+// Resumo da resposta do POST /Auth/Login (nunca o redirect: ele leva token). resp null = o servidor não respondeu.
+export function resumoRespostaLogin(resp, j) {
+  if (!resp) return 'sem resposta em 30 s';
+  if (!j) return `HTTP ${resp.status()} (não é JSON)`;
+  const msg = String(j.mensagem ?? j.Mensagem ?? '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  return `HTTP ${resp.status()} sucesso=${Boolean(j.sucesso ?? j.Sucesso)} captcha=${Boolean(j.requiresCaptchaChallenge ?? j.RequiresCaptchaChallenge)} mensagem=${msg || '(vazia)'}`;
+}
+
 export function resumoTela(url, texto) {
   let lugar = '?';
   try { const u = new URL(url); lugar = u.hostname + u.pathname; } catch { /* url inválida: fica '?' */ }
@@ -68,15 +76,16 @@ export async function criarNavegador(context) {
       await page.fill('#sCliente', cliente);
       await page.mouse.move(400, 300);
       await page.waitForTimeout(2500); // o reCAPTCHA v3 dá nota melhor a quem "fica" na página
+      // a resposta do servidor ao "Entrar" diz o motivo; o aviso na tela some em segundos, antes dos 30 s de espera
+      const respLogin = page.waitForResponse((r) => r.request().method() === 'POST' && /\/Auth\/Login$/i.test(new URL(r.url()).pathname), { timeout: 30000 }).catch(() => null);
       await page.click('#submitEntrar');
       try {
         await page.waitForURL((u) => u.hostname === HOST, { timeout: 30000 });
       } catch (e) {
-        // o motivo da recusa aparece numa notificação (noty) no fim da página, fora dos 160 caracteres do resumo
-        const aviso = (await page.locator('.noty_body').allInnerTexts().catch(() => [])).join(' / ').replace(/\s+/g, ' ').trim().slice(0, 200);
+        const servidor = resumoRespostaLogin(await respLogin, await (await respLogin)?.json().catch(() => null));
         const v2 = await page.locator('#recaptchaV2Container:not(.d-none)').count().catch(() => 0);
         const texto = await page.locator('body').innerText({ timeout: 3000 }).catch(() => '');
-        throw new Error(`não voltou ao Congonhas: desafio "Não sou um robô": ${v2 ? 'SIM' : 'não'} | aviso: ${aviso || '(nenhum)'} | ${resumoTela(page.url(), texto)}`);
+        throw new Error(`não voltou ao Congonhas: servidor: ${servidor} | desafio "Não sou um robô": ${v2 ? 'SIM' : 'não'} | ${resumoTela(page.url(), texto)}`);
       }
       await page.getByPlaceholder(BUSCA).first().waitFor({ state: 'visible', timeout: 20000 });
     },
