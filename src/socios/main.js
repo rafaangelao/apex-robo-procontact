@@ -113,6 +113,21 @@ async function main() {
     pegar: async (max) => ((await chamar({ ...ingest, corpo: { acao: 'pegar', max } })).pedidos || []),
     enviar: (corpo) => chamar({ ...ingest, corpo: { acao: 'resultado', ...corpo } }),
     async abrirSessao() {
+      // 1º a "janela do robô" (scripts/abrir-chrome-robo.cmd): Chrome com porta local 9222 onde uma PESSOA entrou na Nova Vida.
+      // Desde 16/12 o reCAPTCHA recusa o login automático; aqui o robô só usa a sessão já aberta e nunca tenta logar.
+      const aberto = await chromium.connectOverCDP('http://127.0.0.1:9222', { timeout: 5000 }).catch(() => null);
+      if (aberto) {
+        const context = aberto.contexts()[0];
+        const daPessoa = new Set(context.pages());
+        // fecha só as abas que o robô abriu; a janela e o login ficam (sair do processo só desconecta)
+        const fechar = async () => { for (const p of context.pages()) if (!daPessoa.has(p)) await p.close().catch(() => {}); };
+        try {
+          const nav = await criarNavegador(context);
+          await nav.irParaBusca().catch(() => { throw new Error('a janela do robô está sem login na Nova Vida: alguém precisa entrar nela'); });
+          const novoNav = async () => { const n = await criarNavegador(context); await n.irParaBusca(); return n; };
+          return { nav, novoNav, fechar };
+        } catch (e) { await fechar(); throw e; }
+      }
       // Com janela (executor no computador da empresa): desde 01/12 a Nova Vida reprova o login sem janela e o de data center.
       // channel 'chrome' = o Google Chrome instalado no computador (perfil temporário próprio); a rede da empresa bloqueia o download do Chromium.
       const browser = await chromium.launch({ headless: false, channel: 'chrome' });
