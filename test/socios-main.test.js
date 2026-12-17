@@ -120,3 +120,20 @@ test('teto no meio do lote: os que sobraram viram erro sem consultar', async () 
   assert.deepEqual(reg.primeiro.buscas, ['00000000000191'], 'o 2º não foi consultado');
   assert.equal(r.erro, 1);
 });
+test('executar: fila vazia só mantém a janela do robô (sem falhar); com pedidos não chama', async () => {
+  const chamou = [];
+  const vazio = io([]);
+  vazio.o.manterSessao = async () => { chamou.push('vazio'); return 'SEM LOGIN: alguém precisa entrar nela'; };
+  const r = await executar(cfg, vazio.o);
+  assert.equal(r.codigo, 0);
+  assert.deepEqual(chamou, ['vazio']);
+  assert.equal(vazio.reg.logs[0], 'socios: janela do robô: SEM LOGIN: alguém precisa entrar nela');
+  const cheio = io([[{ id: 1, cnpj: '00000000000191' }]]);
+  cheio.o.manterSessao = async () => { chamou.push('cheio'); return 'ok'; };
+  await executar(cfg, cheio.o);
+  assert.deepEqual(chamou, ['vazio']);
+  const quebra = io([]);
+  quebra.o.manterSessao = async () => { throw new Error('caiu com usuario-secreto'); };
+  assert.equal((await executar(cfg, quebra.o)).codigo, 0);
+  assert.equal(quebra.reg.logs[0].includes('usuario-secreto'), false);
+});

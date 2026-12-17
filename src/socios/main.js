@@ -92,6 +92,8 @@ export async function executar(cfg, io) {
   } finally {
     if (sessao) await sessao.fechar().catch(() => {});
   }
+  // fila vazia (disparo periódico do pg_cron): só mantém viva a janela do robô; não falha a rodada
+  if (!cont.pedidos && io.manterSessao) io.log('socios: janela do robô: ' + await io.manterSessao().catch((e) => limparErro(e, cfg.segredos)));
   io.log(`socios: ${cont.pedidos} pedidos · ${cont.pronto} prontos · ${cont.sem_socios} sem sócios · ${cont.erro} erros · ${Math.round((io.agora() - t0) / 1000)} s`);
   return { codigo, ...cont };
 }
@@ -101,6 +103,8 @@ function env(k) {
   if (!v) throw new Error(`variável de ambiente ausente: ${k}`);
   return v;
 }
+
+const JANELA_ROBO = 'http://127.0.0.1:9222'; // Chrome aberto por scripts/abrir-chrome-robo.cmd
 
 async function main() {
   const { chromium } = await import('playwright'); // import tardio: os testes não precisam do Playwright
@@ -115,7 +119,7 @@ async function main() {
     async abrirSessao() {
       // 1º a "janela do robô" (scripts/abrir-chrome-robo.cmd): Chrome com porta local 9222 onde uma PESSOA entrou na Nova Vida.
       // Desde 16/12 o reCAPTCHA recusa o login automático; aqui o robô só usa a sessão já aberta e nunca tenta logar.
-      const aberto = await chromium.connectOverCDP('http://127.0.0.1:9222', { timeout: 5000 }).catch(() => null);
+      const aberto = await chromium.connectOverCDP(JANELA_ROBO, { timeout: 5000 }).catch(() => null);
       if (aberto) {
         const context = aberto.contexts()[0];
         const daPessoa = new Set(context.pages());
@@ -138,6 +142,13 @@ async function main() {
         const novoNav = async () => { const n = await criarNavegador(context); await n.irParaBusca(); return n; };
         return { nav, novoNav, fechar: () => browser.close() };
       } catch (e) { await browser.close().catch(() => {}); throw e; }
+    },
+    // A Nova Vida derruba o login parado (caiu em < 1 h em 17/12): abrir a busca numa aba nova renova a sessão.
+    async manterSessao() {
+      const aberto = await chromium.connectOverCDP(JANELA_ROBO, { timeout: 5000 }).catch(() => null);
+      if (!aberto) return 'não está aberta';
+      const nav = await criarNavegador(aberto.contexts()[0]);
+      try { await nav.irParaBusca(); return 'ok, logada'; } catch { return 'SEM LOGIN: alguém precisa entrar nela'; } finally { await nav.fechar().catch(() => {}); }
     },
     agora: () => Date.now(),
     log: (m) => console.log(m),
