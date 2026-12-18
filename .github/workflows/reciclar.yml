@@ -1,0 +1,51 @@
+name: Reciclar mailing do discador
+
+# REGRAS §226 — gera o sub mailing de Campinas (MIGRACAO-CLARO) e São Paulo (DISCADOR-APEX-) quando a campanha
+# aparece "Finalizado". Sem schedule do GitHub: quem dispara é o Supabase (cron robo-reciclar-mailing a cada 15 min
+# e os botões da aba Discador, pela RPC discador_reciclar_pedir), sempre com modo=real.
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'ensaio = vai até o Buscar do Sub Mailing e não gera; real = gera, liga a carga e salva'
+        type: choice
+        options: [ensaio, real]
+        default: ensaio
+
+# Mesmo grupo do robô das chamadas manuais: os dois entram com o mesmo usuário e dois logins juntos derrubam um ao
+# outro. Pedido que o GitHub descartar não se perde: fica pendente no banco e a próxima rodada (≤ 15 min) pega.
+concurrency:
+  group: procontact
+  cancel-in-progress: false
+
+jobs:
+  reciclar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Instalar o Chromium do Playwright
+        run: |
+          timeout -k 10 120 npx playwright install --with-deps chromium \
+            || { echo "::warning::apt falhou ou demorou; instalando só o Chromium"; npx playwright install chromium; }
+      - name: Restaurar o cache dos arquivos estáticos do ProContact
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache-estatico
+          key: procontact-estatico-${{ github.run_id }}
+          restore-keys: procontact-estatico-
+      - run: node src/reciclar-main.js
+        env:
+          PROCONTACT_TEMPO_MS: 120000
+          MODO: ${{ inputs.modo || 'ensaio' }}
+          PROCONTACT_URL: ${{ secrets.PROCONTACT_URL }}
+          PROCONTACT_USUARIO: ${{ secrets.PROCONTACT_USUARIO }}
+          PROCONTACT_SENHA: ${{ secrets.PROCONTACT_SENHA }}
+          # mesma Edge do discador com outro nome (ingest-reciclagem) e o mesmo token
+          INGEST_DISCADOR_URL: ${{ secrets.INGEST_DISCADOR_URL }}
+          INGEST_DISCADOR_TOKEN: ${{ secrets.INGEST_DISCADOR_TOKEN }}
